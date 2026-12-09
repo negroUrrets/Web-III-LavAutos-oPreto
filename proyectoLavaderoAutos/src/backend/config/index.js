@@ -15,12 +15,17 @@ function loadConfig() {
     throw new Error(`Faltan variables de entorno requeridas: ${missing.join(', ')}`);
   }
 
+  const dbName =
+    process.env.NODE_ENV === 'test'
+      ? process.env.DB_NAME_TEST || process.env.DB_NAME
+      : process.env.DB_NAME;
+
   return {
     port: Number(process.env.PORT || 3000),
     db: {
       server: process.env.DB_SERVER,
       instance: process.env.DB_INSTANCE || undefined,
-      name: process.env.DB_NAME,
+      name: dbName,
       dialect: process.env.DB_DIALECT || 'mssql',
       port: process.env.DB_PORT ? Number(process.env.DB_PORT) : undefined,
       authType: (process.env.DB_AUTH_TYPE || 'default').toLowerCase(),

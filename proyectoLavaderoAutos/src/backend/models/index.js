@@ -5,10 +5,14 @@ const CategoriaVehiculo = require('./CategoriaVehiculo');
 const MarcaVehiculo = require('./MarcaVehiculo');
 const ModeloVehiculo = require('./ModeloVehiculo');
 const Vehiculo = require('./Vehiculo');
+const PrecioCategoriaLavado = require('./PrecioCategoriaLavado');
 const CategoriaLavado = require('./CategoriaLavado');
 const EstadoLavado = require('./EstadoLavado');
 const Utileria = require('./Utileria');
+const FormaPago = require('./FormaPago');
 const Lavado = require('./Lavado');
+const Pago = require('./Pago');
+const DetalleUtileria = require('./DetalleUtileria');
 const Usuario = require('./Usuario');
 const Login = require('./Login');
 
@@ -33,14 +37,40 @@ Vehiculo.belongsTo(ModeloVehiculo, { foreignKey: 'modeloVehi', as: 'modelo' });
 Vehiculo.hasMany(Lavado, { foreignKey: 'vehi', as: 'lavados' });
 Lavado.belongsTo(Vehiculo, { foreignKey: 'vehi', as: 'vehiculo' });
 
+PrecioCategoriaLavado.hasMany(CategoriaLavado, {
+  foreignKey: 'codigoPrecioCategoriaLavado',
+  as: 'categorias',
+});
+CategoriaLavado.belongsTo(PrecioCategoriaLavado, {
+  foreignKey: 'codigoPrecioCategoriaLavado',
+  as: 'precioCategoria',
+});
+
 CategoriaLavado.hasMany(Lavado, { foreignKey: 'categoriaLavado', as: 'lavados' });
 Lavado.belongsTo(CategoriaLavado, { foreignKey: 'categoriaLavado', as: 'categoria' });
 
 EstadoLavado.hasMany(Lavado, { foreignKey: 'estado', as: 'lavados' });
 Lavado.belongsTo(EstadoLavado, { foreignKey: 'estado', as: 'datosEstado' });
 
-Utileria.hasMany(Lavado, { foreignKey: 'utileria', as: 'lavados' });
-Lavado.belongsTo(Utileria, { foreignKey: 'utileria', as: 'datosUtileria' });
+Lavado.belongsToMany(Utileria, {
+  through: DetalleUtileria,
+  foreignKey: 'codigoLavado',
+  otherKey: 'codigoUtileria',
+  as: 'utilerias',
+});
+Utileria.belongsToMany(Lavado, {
+  through: DetalleUtileria,
+  foreignKey: 'codigoUtileria',
+  otherKey: 'codigoLavado',
+  as: 'lavados',
+});
+
+// Pagos
+FormaPago.hasMany(Pago, { foreignKey: 'codigoFormaPago', as: 'pagos' });
+Pago.belongsTo(FormaPago, { foreignKey: 'codigoFormaPago', as: 'formaPago' });
+
+Lavado.hasOne(Pago, { foreignKey: 'codigoLavado', as: 'pago' });
+Pago.belongsTo(Lavado, { foreignKey: 'codigoLavado', as: 'lavado' });
 
 // Usuario y Login
 Usuario.hasMany(Login, { foreignKey: 'usuario', as: 'logins' });
@@ -57,10 +87,14 @@ module.exports = {
   MarcaVehiculo,
   ModeloVehiculo,
   Vehiculo,
+  PrecioCategoriaLavado,
   CategoriaLavado,
   EstadoLavado,
   Utileria,
+  FormaPago,
   Lavado,
+  Pago,
+  DetalleUtileria,
   Usuario,
   Login,
 };

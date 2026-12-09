@@ -56,6 +56,17 @@ function ClienteInfoStub() {
   );
 }
 
+function CobroStub() {
+  const location = useLocation();
+
+  return (
+    <div>
+      <p>COBRO STUB</p>
+      <p>{location.state?.from ?? 'SIN ORIGEN'}</p>
+    </div>
+  );
+}
+
 function renderPage(initial = '/dashboard') {
   return render(
     <MemoryRouter initialEntries={[initial]}>
@@ -65,6 +76,7 @@ function renderPage(initial = '/dashboard') {
         <Route path="/login" element={<div>LOGIN PAGE</div>} />
         <Route path="/clientes" element={<div>CLIENTES PAGE</div>} />
         <Route path="/clientes/:id/info" element={<ClienteInfoStub />} />
+        <Route path="/cobros/:codigoLavado" element={<CobroStub />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -77,6 +89,7 @@ beforeEach(() => {
   lavados = [
     {
       codigoLavado: 12,
+      pago: null,
       categoria: { descripcionLavado: 'Completo' },
       vehiculo: {
         patenteVehi: 'AB-123-CD',
@@ -197,6 +210,37 @@ describe('DashboardPage', () => {
     expect(lavadoQuery).toBe('/api/lavados?estado=4&desde=2026-01-01&hasta=2026-01-31');
     expect(screen.getByDisplayValue('Completo')).toBeInTheDocument();
     expect(screen.getByDisplayValue('AB-123-CD')).toBeInTheDocument();
+  });
+
+  test('muestra IMPAGO y el boton COBRAR animado en un lavado sin pago', async () => {
+    renderPage('/dashboard?modo=lavados&desde=2026-01-01&hasta=2026-01-31');
+    await screen.findByDisplayValue('12');
+
+    expect(screen.getByText('IMPAGO')).toBeInTheDocument();
+    const cobrar = screen.getByRole('button', { name: 'COBRAR' });
+    expect(cobrar.className).toContain('animate-cobrar');
+  });
+
+  test('muestra PAGADO y oculta COBRAR en un lavado pagado', async () => {
+    lavados[0].pago = { codigoPago: 8, codigoFormaPago: 1 };
+    renderPage('/dashboard?modo=lavados&desde=2026-01-01&hasta=2026-01-31');
+    await screen.findByDisplayValue('12');
+
+    expect(screen.getByText('PAGADO')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'COBRAR' })).not.toBeInTheDocument();
+  });
+
+  test('COBRAR abre Cobros conservando la busqueda', async () => {
+    const user = userEvent.setup();
+    renderPage('/dashboard?modo=lavados&desde=2026-01-01&hasta=2026-01-31');
+    await screen.findByDisplayValue('12');
+
+    await user.click(screen.getByRole('button', { name: 'COBRAR' }));
+
+    expect(await screen.findByText('COBRO STUB')).toBeInTheDocument();
+    expect(
+      screen.getByText('/dashboard?modo=lavados&desde=2026-01-01&hasta=2026-01-31'),
+    ).toBeInTheDocument();
   });
 
   test('+info del lavado abre la ventana y Aceptar la cierra conservando resultados', async () => {

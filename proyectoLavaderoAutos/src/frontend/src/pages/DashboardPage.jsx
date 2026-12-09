@@ -138,6 +138,13 @@ export default function DashboardPage() {
     });
   }
 
+  function abrirCobro(lavado) {
+    const query = searchParams.toString();
+    navigate(`/cobros/${lavado.codigoLavado}`, {
+      state: { from: query ? `/dashboard?${query}` : '/dashboard' },
+    });
+  }
+
   if (checking) {
     return null;
   }
@@ -225,13 +232,33 @@ export default function DashboardPage() {
                     <Campo etiqueta="N° Lavado" valor={lavado.codigoLavado} />
                     <Campo etiqueta="Categoria" valor={lavado.categoria?.descripcionLavado} />
                     <Campo etiqueta="Patente" valor={lavado.vehiculo?.patenteVehi} />
-                    <button
-                      type="button"
-                      onClick={() => setInfoLavado(lavado)}
-                      className="ml-auto rounded-full bg-brand-green px-4 py-1 text-sm font-bold text-white"
-                    >
-                      + info
-                    </button>
+                    <div className="ml-auto flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setInfoLavado(lavado)}
+                        className="rounded-full bg-brand-green px-4 py-1 text-sm font-bold text-white"
+                      >
+                        + info
+                      </button>
+                      {lavado.pago ? (
+                        <span className="rounded-full bg-green-600 px-3 py-1 text-xs font-bold text-white">
+                          PAGADO
+                        </span>
+                      ) : (
+                        <>
+                          <span className="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">
+                            IMPAGO
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => abrirCobro(lavado)}
+                            className="animate-cobrar rounded-full bg-brand-green px-4 py-1 text-sm font-bold text-white"
+                          >
+                            COBRAR
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -9,11 +9,13 @@
     Alcance:
         Esquema y datos iniciales de los catalogos: utilerias, categorias y estados
         de lavado, categorias, marcas y modelos de vehiculo. Las inserciones son
-        idempotentes y no destructivas.
+        idempotentes y no destructivas. Incluye la migracion de Lavado.utileria a
+        DetalleUtileria para bases existentes.
 
     Caracteristicas:
-        - Idempotente y no destructivo: crea la base y las tablas solo si no
-          existen. No elimina objetos ni datos.
+        - Idempotente: crea la base y las tablas solo si no existen. La migracion
+          de utilerias por lavado copia y verifica los datos antes de eliminar la
+          columna escalar Lavado.utileria.
         - La herencia Cliente/Persona se implementa como tabla por tipo (TPT):
           Cliente comparte la clave primaria codigoPersona de Persona.
         - Se preserva la relacion Lavado -> Vehiculo -> Cliente, sin una clave
@@ -25,6 +27,13 @@
 */
 
 SET NOCOUNT ON;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
 GO
 
 /* 1. Base de datos */
@@ -153,18 +162,32 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID(N'dbo.PrecioCategoriaLavado', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PrecioCategoriaLavado
+    (
+        codigoPrecioCategoriaLavado BIGINT IDENTITY(1,1) NOT NULL,
+        precioCategoriaLavado       BIGINT NOT NULL,
+        CONSTRAINT PK_PrecioCategoriaLavado PRIMARY KEY (codigoPrecioCategoriaLavado)
+    );
+END
+GO
+
 IF OBJECT_ID(N'dbo.CategoriaLavado', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.CategoriaLavado
     (
-        codigoCategoriaLavado BIGINT       IDENTITY(1,1) NOT NULL,
-        descripcionLavado     VARCHAR(200) NOT NULL,
+        codigoCategoriaLavado       BIGINT       IDENTITY(1,1) NOT NULL,
+        descripcionLavado           VARCHAR(200) NOT NULL,
+        codigoPrecioCategoriaLavado BIGINT       NULL,
         CONSTRAINT PK_CategoriaLavado PRIMARY KEY (codigoCategoriaLavado)
     );
 END
+GO
 
-
-
+IF COL_LENGTH(N'dbo.CategoriaLavado', N'codigoPrecioCategoriaLavado') IS NULL
+    ALTER TABLE dbo.CategoriaLavado
+        ADD codigoPrecioCategoriaLavado BIGINT NULL;
 GO
 
 IF OBJECT_ID(N'dbo.EstadoLavado', N'U') IS NULL
@@ -191,6 +214,17 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID(N'dbo.FormaPago', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.FormaPago
+    (
+        codigoFormaPago BIGINT       IDENTITY(1,1) NOT NULL,
+        formaPago       VARCHAR(100) NOT NULL,
+        CONSTRAINT PK_FormaPago PRIMARY KEY (codigoFormaPago)
+    );
+END
+GO
+
 IF OBJECT_ID(N'dbo.Lavado', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Lavado
@@ -201,7 +235,6 @@ BEGIN
         categoriaLavado BIGINT       NOT NULL,
         login           BIGINT       NOT NULL,
         estado          BIGINT       NOT NULL,
-        utileria        BIGINT       NOT NULL,
         detallesLavado  VARCHAR(255) NULL,
         fechaHoraLavadoTerminado DATETIME2    NOT NULL,
         CONSTRAINT PK_Lavado PRIMARY KEY (codigoLavado),
@@ -212,12 +245,51 @@ BEGIN
         CONSTRAINT FK_Lavado_Login FOREIGN KEY (login)
             REFERENCES dbo.Login (codigoLogin),
         CONSTRAINT FK_Lavado_EstadoLavado FOREIGN KEY (estado)
-            REFERENCES dbo.EstadoLavado (codigoEstado),
-        CONSTRAINT FK_Lavado_Utileria FOREIGN KEY (utileria)
-            REFERENCES dbo.Utileria (codigoUtileria)
+            REFERENCES dbo.EstadoLavado (codigoEstado)
     );
 END
 
+GO
+
+IF OBJECT_ID(N'dbo.Pago', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Pago
+    (
+        codigoPago        BIGINT    IDENTITY(1,1) NOT NULL,
+        codigoLavado      BIGINT    NOT NULL,
+        codigoFormaPago   BIGINT    NOT NULL,
+        fechaCobroLavado  DATETIME2 NOT NULL,
+        CONSTRAINT PK_Pago PRIMARY KEY (codigoPago),
+        CONSTRAINT UQ_Pago_CodigoLavado UNIQUE (codigoLavado),
+        CONSTRAINT FK_Pago_Lavado FOREIGN KEY (codigoLavado)
+            REFERENCES dbo.Lavado (codigoLavado),
+        CONSTRAINT FK_Pago_FormaPago FOREIGN KEY (codigoFormaPago)
+            REFERENCES dbo.FormaPago (codigoFormaPago)
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pago', N'U') IS NOT NULL
+   AND NOT EXISTS (
+       SELECT 1 FROM sys.indexes
+       WHERE name = N'UQ_Pago_CodigoLavado' AND object_id = OBJECT_ID(N'dbo.Pago')
+   )
+    CREATE UNIQUE INDEX UQ_Pago_CodigoLavado ON dbo.Pago (codigoLavado);
+GO
+
+IF OBJECT_ID(N'dbo.DetalleUtileria', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DetalleUtileria
+    (
+        codigoLavado   BIGINT NOT NULL,
+        codigoUtileria BIGINT NOT NULL,
+        CONSTRAINT PK_DetalleUtileria PRIMARY KEY (codigoLavado, codigoUtileria),
+        CONSTRAINT FK_DetalleUtileria_Lavado FOREIGN KEY (codigoLavado)
+            REFERENCES dbo.Lavado (codigoLavado) ON DELETE CASCADE,
+        CONSTRAINT FK_DetalleUtileria_Utileria FOREIGN KEY (codigoUtileria)
+            REFERENCES dbo.Utileria (codigoUtileria)
+    );
+END
 GO
 /* 5. Datos iniciales de catalogos */
 
@@ -287,13 +359,87 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Utileria WHERE descripcionUtileria = N'Matafueg
     INSERT INTO dbo.Utileria (descripcionUtileria, estadoUtileria) VALUES (N'Matafuegos', 0);
 GO
 
+/* PrecioCategoriaLavado */
+IF NOT EXISTS (SELECT 1 FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 20000)
+    INSERT INTO dbo.PrecioCategoriaLavado (precioCategoriaLavado) VALUES (20000);
+IF NOT EXISTS (SELECT 1 FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 30000)
+    INSERT INTO dbo.PrecioCategoriaLavado (precioCategoriaLavado) VALUES (30000);
+IF NOT EXISTS (SELECT 1 FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 40000)
+    INSERT INTO dbo.PrecioCategoriaLavado (precioCategoriaLavado) VALUES (40000);
+GO
+
+/* FormaPago */
+IF NOT EXISTS (SELECT 1 FROM dbo.FormaPago WHERE formaPago = N'Efectivo')
+    INSERT INTO dbo.FormaPago (formaPago) VALUES (N'Efectivo');
+IF NOT EXISTS (SELECT 1 FROM dbo.FormaPago WHERE formaPago = N'Transferencia')
+    INSERT INTO dbo.FormaPago (formaPago) VALUES (N'Transferencia');
+IF NOT EXISTS (SELECT 1 FROM dbo.FormaPago WHERE formaPago = N'Tarjeta')
+    INSERT INTO dbo.FormaPago (formaPago) VALUES (N'Tarjeta');
+GO
+
 /* CategoriaLavado */
+DECLARE @precioBasico BIGINT =
+    (SELECT TOP 1 codigoPrecioCategoriaLavado FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 20000);
+DECLARE @precioCompleto BIGINT =
+    (SELECT TOP 1 codigoPrecioCategoriaLavado FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 30000);
+DECLARE @precioPremium BIGINT =
+    (SELECT TOP 1 codigoPrecioCategoriaLavado FROM dbo.PrecioCategoriaLavado WHERE precioCategoriaLavado = 40000);
+
+IF @precioBasico IS NULL OR @precioCompleto IS NULL OR @precioPremium IS NULL
+BEGIN
+    ;THROW 51003, N'No se pudieron crear los precios iniciales de categoria de lavado.', 1;
+END
+
 IF NOT EXISTS (SELECT 1 FROM dbo.CategoriaLavado WHERE descripcionLavado = N'Basico')
-    INSERT INTO dbo.CategoriaLavado (descripcionLavado) VALUES (N'Basico');
+    INSERT INTO dbo.CategoriaLavado (descripcionLavado, codigoPrecioCategoriaLavado)
+        VALUES (N'Basico', @precioBasico);
+ELSE
+    UPDATE dbo.CategoriaLavado
+        SET codigoPrecioCategoriaLavado = @precioBasico
+        WHERE descripcionLavado = N'Basico' AND codigoPrecioCategoriaLavado IS NULL;
+
 IF NOT EXISTS (SELECT 1 FROM dbo.CategoriaLavado WHERE descripcionLavado = N'Completo')
-    INSERT INTO dbo.CategoriaLavado (descripcionLavado) VALUES (N'Completo');
+    INSERT INTO dbo.CategoriaLavado (descripcionLavado, codigoPrecioCategoriaLavado)
+        VALUES (N'Completo', @precioCompleto);
+ELSE
+    UPDATE dbo.CategoriaLavado
+        SET codigoPrecioCategoriaLavado = @precioCompleto
+        WHERE descripcionLavado = N'Completo' AND codigoPrecioCategoriaLavado IS NULL;
+
 IF NOT EXISTS (SELECT 1 FROM dbo.CategoriaLavado WHERE descripcionLavado = N'Premium')
-    INSERT INTO dbo.CategoriaLavado (descripcionLavado) VALUES (N'Premium');
+    INSERT INTO dbo.CategoriaLavado (descripcionLavado, codigoPrecioCategoriaLavado)
+        VALUES (N'Premium', @precioPremium);
+ELSE
+    UPDATE dbo.CategoriaLavado
+        SET codigoPrecioCategoriaLavado = @precioPremium
+        WHERE descripcionLavado = N'Premium' AND codigoPrecioCategoriaLavado IS NULL;
+
+IF EXISTS (SELECT 1 FROM dbo.CategoriaLavado WHERE codigoPrecioCategoriaLavado IS NULL)
+BEGIN
+    ;THROW 51004, N'Hay categorias de lavado sin precio asignable. Resuelva las categorias antes de continuar.', 1;
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_CategoriaLavado_PrecioCategoriaLavado'
+      AND parent_object_id = OBJECT_ID(N'dbo.CategoriaLavado')
+)
+    ALTER TABLE dbo.CategoriaLavado
+        ADD CONSTRAINT FK_CategoriaLavado_PrecioCategoriaLavado
+            FOREIGN KEY (codigoPrecioCategoriaLavado)
+            REFERENCES dbo.PrecioCategoriaLavado (codigoPrecioCategoriaLavado);
+GO
+
+IF EXISTS (
+    SELECT 1
+    FROM sys.columns
+    WHERE object_id = OBJECT_ID(N'dbo.CategoriaLavado')
+      AND name = N'codigoPrecioCategoriaLavado'
+      AND is_nullable = 1
+)
+    ALTER TABLE dbo.CategoriaLavado
+        ALTER COLUMN codigoPrecioCategoriaLavado BIGINT NOT NULL;
 GO
 
 /* EstadoLavado */
@@ -305,4 +451,111 @@ IF NOT EXISTS (SELECT 1 FROM dbo.EstadoLavado WHERE descripcionEstado = N'Termin
     INSERT INTO dbo.EstadoLavado (descripcionEstado, estadoLavado) VALUES (N'Terminado', 1);
 IF NOT EXISTS (SELECT 1 FROM dbo.EstadoLavado WHERE descripcionEstado = N'Entregado')
     INSERT INTO dbo.EstadoLavado (descripcionEstado, estadoLavado) VALUES (N'Entregado', 1);
+GO
+
+/* 6. Restricciones de unicidad */
+
+/* Abortar si hay DNI duplicados */
+IF EXISTS (
+    SELECT 1 FROM dbo.Persona GROUP BY dni HAVING COUNT(*) > 1
+)
+BEGIN
+    ;THROW 51000, N'Hay DNI duplicados en Persona. Resuelva los duplicados antes de crear UQ_Persona_Dni.', 1;
+END
+GO
+
+/* Abortar si hay patentes duplicadas normalizadas */
+IF EXISTS (
+    SELECT 1
+    FROM dbo.Vehiculo
+    GROUP BY UPPER(REPLACE(REPLACE(patenteVehi, '-', ''), ' ', ''))
+    HAVING COUNT(*) > 1
+)
+BEGIN
+    ;THROW 51001, N'Hay patentes duplicadas normalizadas en Vehiculo. Resuelva los duplicados antes de crear UQ_Vehiculo_PatenteClave.', 1;
+END
+GO
+
+/* Persona.dni */
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_Persona_Dni' AND object_id = OBJECT_ID(N'dbo.Persona')
+)
+    CREATE UNIQUE INDEX UQ_Persona_Dni ON dbo.Persona (dni);
+GO
+
+/* Vehiculo.patenteClave: mayusculas, sin guiones ni espacios */
+IF COL_LENGTH(N'dbo.Vehiculo', N'patenteClave') IS NULL
+    ALTER TABLE dbo.Vehiculo
+        ADD patenteClave AS (CAST(UPPER(REPLACE(REPLACE(patenteVehi, '-', ''), ' ', '')) AS VARCHAR(20))) PERSISTED;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UQ_Vehiculo_PatenteClave' AND object_id = OBJECT_ID(N'dbo.Vehiculo')
+)
+    CREATE UNIQUE INDEX UQ_Vehiculo_PatenteClave ON dbo.Vehiculo (patenteClave);
+GO
+
+/* 7. Migracion de utilerias por lavado (bases existentes) */
+IF COL_LENGTH(N'dbo.Lavado', N'utileria') IS NOT NULL
+BEGIN
+    DECLARE @migrar nvarchar(max) = N'
+        BEGIN TRANSACTION;
+
+        INSERT INTO dbo.DetalleUtileria (codigoLavado, codigoUtileria)
+        SELECT l.codigoLavado, l.utileria
+        FROM dbo.Lavado l
+        WHERE l.utileria IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM dbo.DetalleUtileria d
+              WHERE d.codigoLavado = l.codigoLavado
+                AND d.codigoUtileria = l.utileria
+          );
+
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.Lavado l
+            WHERE l.utileria IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM dbo.DetalleUtileria d
+                  WHERE d.codigoLavado = l.codigoLavado
+              )
+        )
+        BEGIN
+            ;THROW 51002, N''Hay lavados sin detalle de utileria. No se elimina Lavado.utileria.'', 1;
+        END
+
+        DECLARE @fk sysname;
+
+        SELECT @fk = fk.name
+        FROM sys.foreign_keys fk
+        JOIN sys.foreign_key_columns fkc
+          ON fkc.constraint_object_id = fk.object_id
+        WHERE fk.parent_object_id = OBJECT_ID(N''dbo.Lavado'')
+          AND COL_NAME(fkc.parent_object_id, fkc.parent_column_id) = N''utileria'';
+
+        IF @fk IS NOT NULL
+        BEGIN
+            DECLARE @sql nvarchar(max);
+            SET @sql = N''ALTER TABLE dbo.Lavado DROP CONSTRAINT '' + QUOTENAME(@fk);
+            EXEC(@sql);
+        END
+
+        ALTER TABLE dbo.Lavado DROP COLUMN utileria;
+
+        COMMIT TRANSACTION;
+    ';
+
+    BEGIN TRY
+        EXEC(@migrar);
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
 GO

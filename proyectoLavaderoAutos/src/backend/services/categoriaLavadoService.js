@@ -1,13 +1,28 @@
-const { CategoriaLavado } = require('../models');
+const { CategoriaLavado, PrecioCategoriaLavado } = require('../models');
 const { createCrudService } = require('./crudService');
-const { requireFields } = require('../utils/validators');
+const { requireFields, assertExists } = require('../utils/validators');
+
+async function validarPrecioCategoria(data) {
+  if (data.codigoPrecioCategoriaLavado !== undefined) {
+    await assertExists(
+      PrecioCategoriaLavado,
+      data.codigoPrecioCategoriaLavado,
+      'El precio de la categoria no existe.',
+    );
+  }
+}
 
 const categoriaLavadoService = createCrudService({
   model: CategoriaLavado,
   name: 'Categoria de lavado',
-  fields: ['descripcionLavado'],
+  fields: ['descripcionLavado', 'codigoPrecioCategoriaLavado'],
+  include: [{ model: PrecioCategoriaLavado, as: 'precioCategoria' }],
   validateCreate: async (payload) => {
-    requireFields(payload, ['descripcionLavado']);
+    requireFields(payload, ['descripcionLavado', 'codigoPrecioCategoriaLavado']);
+    await validarPrecioCategoria(payload);
+  },
+  validateUpdate: async (payload) => {
+    await validarPrecioCategoria(payload);
   },
 });
 

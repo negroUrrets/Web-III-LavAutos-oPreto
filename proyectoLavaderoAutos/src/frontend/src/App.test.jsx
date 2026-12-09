@@ -81,4 +81,14 @@ describe('rutas', () => {
 
     expect(await screen.findByText('Editar Cliente')).toBeInTheDocument();
   });
+
+  test('una ruta inexistente muestra la página 404', async () => {
+    render(
+      <MemoryRouter initialEntries={['/ruta-inexistente']}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Página no encontrada')).toBeInTheDocument();
+  });
 });

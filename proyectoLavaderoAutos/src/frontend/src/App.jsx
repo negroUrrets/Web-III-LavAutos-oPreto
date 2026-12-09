@@ -13,6 +13,11 @@ import NuevoLavadoPage from './pages/NuevoLavadoPage.jsx';
 import LavadosPage from './pages/LavadosPage.jsx';
 import EditarLavadoPage from './pages/EditarLavadoPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import CobrosPage from './pages/CobrosPage.jsx';
+import PagosDemoPage from './pages/PagosDemoPage.jsx';
+import PagosDemoFormPage from './pages/PagosDemoFormPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+import PagosLayout from './layouts/PagosLayout.jsx';
 
 export function AppRoutes() {
   return (
@@ -32,6 +37,15 @@ export function AppRoutes() {
       <Route path="/lavados" element={<LavadosPage />} />
       <Route path="/lavados/:lavadoId/editar" element={<EditarLavadoPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/cobros/:codigoLavado" element={<PagosLayout />}>
+        <Route index element={<CobrosPage />} />
+      </Route>
+      <Route path="/pagos" element={<PagosLayout />}>
+        <Route path="demo" element={<PagosDemoPage />} />
+        <Route path="demo/nuevo" element={<PagosDemoFormPage />} />
+        <Route path="demo/:id" element={<PagosDemoFormPage />} />
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

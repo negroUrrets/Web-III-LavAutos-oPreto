@@ -1,0 +1,19 @@
+{
+  "name": "proyectolavaderoautos",
+  "version": "1.0.0",
+  "description": "Sistema de gestión de lavadero de vehículos: clientes, vehículos y lavados. La primera etapa incluye inicio/cierre de sesión con una cuenta administradora, gestión de clientes y vehículos, registro y seguimiento de lavados, bloqueo por lavado activo y dashboard de consultas.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/negroUrrets/LavAutos-oPreto.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/negroUrrets/LavAutos-oPreto/issues"
+  },
+  "homepage": "https://github.com/negroUrrets/LavAutos-oPreto#readme"
+}

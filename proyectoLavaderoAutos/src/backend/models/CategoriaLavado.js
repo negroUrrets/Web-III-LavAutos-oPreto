@@ -6,6 +6,7 @@ const CategoriaLavado = sequelize.define(
   {
     codigoCategoriaLavado: { type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true },
     descripcionLavado: { type: DataTypes.STRING(200), allowNull: false },
+    codigoPrecioCategoriaLavado: { type: DataTypes.BIGINT, allowNull: false },
   },
   { tableName: 'CategoriaLavado', timestamps: false },
 );

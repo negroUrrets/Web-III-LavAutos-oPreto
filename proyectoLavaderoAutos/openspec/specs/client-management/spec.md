@@ -141,3 +141,64 @@ solo los clientes activos que no tienen lavados con `fechaHoraLavado` posterior 
 
 - **WHEN** se consulta el listado con `sinLavadosDesde` y un cliente tiene un lavado posterior a esa fecha
 - **THEN** el cliente no aparece en la respuesta
+
+### Requirement: Unicidad de DNI
+
+El backend SHALL rechazar con `409` un alta o edición cuyo `dni` pertenezca a otro cliente
+activo, con el mensaje `El DNI ya esta registrado.` Una edición SHALL rechazar también el DNI de
+un cliente dado de baja. El mismo DNI del propio cliente NO SHALL considerarse duplicado.
+
+#### Scenario: Alta con DNI activo
+
+- **WHEN** se registra un cliente con el `dni` de un cliente activo
+- **THEN** la respuesta es `409` con el mensaje `El DNI ya esta registrado.` y no se crea el cliente
+
+#### Scenario: Edición con DNI de otro cliente
+
+- **WHEN** se edita un cliente con el `dni` de otro cliente, activo o dado de baja
+- **THEN** la respuesta es `409` y el cliente no se modifica
+
+#### Scenario: Mismo DNI
+
+- **WHEN** se actualiza un cliente conservando su propio `dni`
+- **THEN** la respuesta es `200` y no se considera duplicado
+
+### Requirement: Reutilización de DNI de un cliente dado de baja
+
+Al registrar un cliente con un `dni` que pertenece a un cliente con `estadoCliente = 0`, el
+backend SHALL reutilizar esa persona y ese cliente, actualizar sus datos, reactivarlo
+(`estadoCliente = 1`) y responder `201`, sin crear otra persona.
+
+#### Scenario: Alta con DNI de un cliente dado de baja
+
+- **WHEN** se registra un cliente con el `dni` de un cliente dado de baja
+- **THEN** la respuesta es `201` con el mismo `codigoPersona`, el cliente queda activo y se actualizan sus datos
+
+#### Scenario: Sin duplicar la persona
+
+- **WHEN** se reutiliza el DNI de un cliente dado de baja
+- **THEN** existe una sola fila en `Persona` con ese `dni`
+
+### Requirement: Alta conjunta de cliente y vehículo
+
+`POST /api/clientes` SHALL aceptar un objeto opcional `vehiculo`. Cuando se envía, SHALL crear la persona, el cliente y el vehículo en una única transacción, asociar el vehículo al cliente resultante y responder `201` con los datos de ambos. Si la creación o reactivación del vehículo falla, SHALL revertir toda la operación y responder el error correspondiente, sin dejar registros parciales.
+
+#### Scenario: Alta conjunta exitosa
+
+- **WHEN** se envía una persona válida junto con un vehículo válido en `POST /api/clientes`
+- **THEN** la respuesta es `201`, se crean la persona, el cliente y el vehículo, y el vehículo queda asociado al cliente creado
+
+#### Scenario: Falla el vehículo
+
+- **WHEN** la patente del vehículo pertenece a un vehículo activo y se envía el alta conjunta
+- **THEN** la respuesta es `409` con el mensaje `La patente ya esta registrada.` y no existe persona, cliente ni vehículo nuevos
+
+#### Scenario: Sin vehículo
+
+- **WHEN** se envía `POST /api/clientes` solo con los datos de la persona
+- **THEN** la respuesta es `201` y se crea únicamente el cliente, sin vehículo
+
+#### Scenario: Patente de un vehículo dado de baja
+
+- **WHEN** la patente del alta conjunta pertenece a un vehículo con `estadoVehi = 0`
+- **THEN** la respuesta es `201`, se reactiva ese vehículo con el mismo `codigoVehi` y queda asociado al cliente resultante

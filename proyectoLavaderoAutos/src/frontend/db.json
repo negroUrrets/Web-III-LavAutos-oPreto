@@ -1,0 +1,16 @@
+{
+  "pagosDemo": [
+    {
+      "id": 1,
+      "concepto": "Lavado de ejemplo",
+      "importe": 15000,
+      "formaPago": "Efectivo"
+    },
+    {
+      "id": 2,
+      "concepto": "Cobro de demostración",
+      "importe": 25000,
+      "formaPago": "Transferencia"
+    }
+  ]
+}

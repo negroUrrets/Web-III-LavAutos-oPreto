@@ -4,6 +4,7 @@ const {
   CategoriaVehiculo,
   MarcaVehiculo,
   ModeloVehiculo,
+  PrecioCategoriaLavado,
   CategoriaLavado,
   EstadoLavado,
   Utileria,
@@ -27,7 +28,13 @@ async function createBaseFixtures() {
     modeloVehi: `Modelo ${tag}`,
     marcaVehi: marca.codigoMarcaVehi,
   });
-  const categoriaLavado = await CategoriaLavado.create({ descripcionLavado: `Lavado ${tag}` });
+  const precioCategoriaLavado = await PrecioCategoriaLavado.create({
+    precioCategoriaLavado: 20000,
+  });
+  const categoriaLavado = await CategoriaLavado.create({
+    descripcionLavado: `Lavado ${tag}`,
+    codigoPrecioCategoriaLavado: precioCategoriaLavado.codigoPrecioCategoriaLavado,
+  });
   const estadoLavado = await EstadoLavado.create({
     descripcionEstado: `Activo ${tag}`,
     estadoLavado: true,
@@ -44,7 +51,7 @@ async function createBaseFixtures() {
   const persona = await Persona.create({
     nombre: 'Ana',
     apellido: 'Perez',
-    dni: 12345678,
+    dni: Number(`9${String(Date.now()).slice(-8)}${Math.floor(Math.random() * 90 + 10)}`),
     email: `ana-${tag}@example.com`,
     celular: 5551234,
   });
@@ -59,6 +66,7 @@ async function createBaseFixtures() {
     marcaVehiculoId: marca.codigoMarcaVehi,
     modeloVehiculoId: modelo.codigoModeloVehi,
     categoriaLavadoId: categoriaLavado.codigoCategoriaLavado,
+    precioCategoriaLavadoId: precioCategoriaLavado.codigoPrecioCategoriaLavado,
     estadoLavadoId: estadoLavado.codigoEstado,
     estadoLavadoAltId: estadoLavadoAlt.codigoEstado,
     utileriaId: utileria.codigoUtileria,
@@ -77,6 +85,9 @@ async function removeBaseFixtures(ids) {
   await Usuario.destroy({ where: { codigoUsuario: ids.usuarioId } });
   await CategoriaLavado.destroy({
     where: { codigoCategoriaLavado: ids.categoriaLavadoId },
+  });
+  await PrecioCategoriaLavado.destroy({
+    where: { codigoPrecioCategoriaLavado: ids.precioCategoriaLavadoId },
   });
   await Utileria.destroy({ where: { codigoUtileria: ids.utileriaId } });
   await EstadoLavado.destroy({ where: { codigoEstado: ids.estadoLavadoId } });
